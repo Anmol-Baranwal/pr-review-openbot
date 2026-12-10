@@ -8,6 +8,21 @@ import httpx
 DEFAULT_REPO = os.environ.get("PR_REPO", "CopilotKit/CopilotKit")
 API = "https://api.github.com"
 DEFAULT_LIMIT = int(os.environ.get("PR_LIMIT", "5"))
+DEFAULT_DAYS = int(os.environ.get("PR_DAYS", "7"))
+
+URGENT_WORDS = ("security", "vulnerab", "cve", "regression", "hotfix", "breaking")
+URGENT_LABELS = ("security", "bug", "critical", "regression", "priority")
+
+
+def _priority(item: dict) -> tuple[int, str]:
+    """Rank a PR: security/regression/bug fixes first, then other fixes, then the rest."""
+    title = item["title"].lower()
+    labels = " ".join(l["name"].lower() for l in item.get("labels", []))
+    if any(w in title for w in URGENT_WORDS) or any(l in labels for l in URGENT_LABELS):
+        return 0, "high"
+    if title.startswith(("fix", "bug")) or "fix(" in title:
+        return 1, "medium"
+    return 2, "normal"
 
 
 def _get(path: str, **params) -> httpx.Response:
@@ -20,23 +35,24 @@ def _get(path: str, **params) -> httpx.Response:
     return r
 
 
-def list_week_prs(repo: str = DEFAULT_REPO, days: int = 7, limit: int = DEFAULT_LIMIT) -> dict:
-    """List open pull requests updated in the last few days, newest first.
+def list_week_prs(repo: str = DEFAULT_REPO, days: int = DEFAULT_DAYS, limit: int = DEFAULT_LIMIT) -> dict:
+    """List open pull requests updated in the last few days, most important first (then newest).
 
     Args:
         repo: "owner/name" of the GitHub repository, for example "CopilotKit/CopilotKit".
-        days: How many days back to look. Default 7 (the week).
+        days: How many days back to look. Default: PR_DAYS on the server (7).
         limit: Most PRs to return. Default: PR_LIMIT on the server (5).
     """
     since = (datetime.now(timezone.utc) - timedelta(days=days)).date().isoformat()
     q = f"repo:{repo} is:pr is:open updated:>={since} draft:false"
-    items = _get("/search/issues", q=q, sort="updated", order="desc", per_page=min(limit, 50)).json()["items"]
+    items = _get("/search/issues", q=q, sort="updated", order="desc", per_page=50).json()["items"]
+    items = sorted(items, key=lambda i: _priority(i)[0])  # stable: keeps newest first within a level
     return {
         "repo": repo,
         "since": since,
         "prs": [
             {"number": i["number"], "title": i["title"], "author": i["user"]["login"],
-             "url": i["html_url"], "updated_at": i["updated_at"]}
+             "url": i["html_url"], "updated_at": i["updated_at"], "priority": _priority(i)[1]}
             for i in items[:limit]
         ],
     }

@@ -15,7 +15,7 @@ gcloud secrets add-iam-policy-binding $S-agent-key --member=serviceAccount:$SA -
 # One instance with CPU always on: the adapter keeps live harness sessions and parked tool calls in memory.
 gcloud run deploy $S --source . --region $R --project $P --service-account $SA --no-invoker-iam-check \
   --set-secrets OPENBOT_AGENT_KEY=$S-agent-key:latest \
-  --set-env-vars GOOGLE_GENAI_USE_ENTERPRISE=true,GOOGLE_CLOUD_PROJECT=$P,GOOGLE_CLOUD_LOCATION=${LOC:-global},ANTIGRAVITY_MODEL=${ANTIGRAVITY_MODEL:-gemini-4-hydrogen},PR_LIMIT=${PR_LIMIT:-5},PR_REPO=${PR_REPO:-CopilotKit/CopilotKit},REVIEW_STATE_URL=${REVIEW_STATE_URL:-} \
+  --set-env-vars GOOGLE_GENAI_USE_ENTERPRISE=true,GOOGLE_CLOUD_PROJECT=$P,GOOGLE_CLOUD_LOCATION=${LOC:-global},ANTIGRAVITY_MODEL=${ANTIGRAVITY_MODEL:-gemini-4-hydrogen},PR_LIMIT=${PR_LIMIT:-5},PR_DAYS=${PR_DAYS:-7},PR_REPO=${PR_REPO:-CopilotKit/CopilotKit},REVIEW_STATE_URL=${REVIEW_STATE_URL:-} \
   --min-instances 1 --max-instances 1 --no-cpu-throttling --timeout 3600 --memory 2Gi --quiet
 U=$(gcloud run services describe $S --region $R --project $P --format='value(status.url)')
 echo "URL=$U"; curl -s "$U/health"; echo

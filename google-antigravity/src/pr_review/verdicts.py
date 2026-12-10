@@ -51,7 +51,7 @@ async def wait_for_review(max_minutes: int = 1) -> dict:
     says finished is false, call it again; repeat until finished is true (up to 45 times).
 
     Args:
-        max_minutes: Most minutes to wait. Default 45.
+        max_minutes: Most minutes to wait. Default 1 (call again until finished).
     """
     start = STATE.setdefault("asked_at", time.time())
     deadline = time.monotonic() + max_minutes * 60
