@@ -13,7 +13,9 @@ from google.antigravity import CapabilitiesConfig
 from google.antigravity.types import BuiltinTools, GeminiAPIEndpoint, VertexEndpoint
 
 from . import roles
+from .board_ui import pr_board_ui
 from .github import get_pr, list_week_prs
+from .verdicts import mark_review_done, record_verdict, wait_for_review
 from .whole_thread import OpenBotAntigravityAgent
 
 DEFAULT_MODEL = "gemini-4-hydrogen"
@@ -40,8 +42,8 @@ class PRReviewAgent(OpenBotAntigravityAgent):
 
 
 SPECS = {
-    "chief": (roles.CHIEF, [list_week_prs]),
-    "tester": (roles.TESTER, [get_pr]),
+    "chief": (roles.CHIEF, [wait_for_review, pr_board_ui]),
+    "tester": (roles.TESTER, [list_week_prs, get_pr, record_verdict, mark_review_done]),
     "reporter": (roles.REPORTER, []),
 }
 

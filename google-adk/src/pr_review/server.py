@@ -42,7 +42,7 @@ def create_app(llm=None, session_service=None) -> FastAPI:
             save_session_to_memory_on_cleanup=False,
             enable_run_guidance=True,
             capabilities={"custom": {"openbot.contextWindow": {"tokens": CONTEXT_TOKENS}}},
-            execution_timeout_seconds=1800,
+            execution_timeout_seconds=3300,
         )
         add_adk_fastapi_endpoint(app, agent, path=f"/{role}", authorize_guidance=openbot_is_caller)
     return app

@@ -7,7 +7,9 @@ from google.adk.agents.readonly_context import ReadonlyContext
 from google.adk.models.lite_llm import LiteLlm
 
 from pr_review import roles
+from pr_review.board_ui import pr_board_ui
 from pr_review.github import get_pr, list_week_prs
+from pr_review.verdicts import mark_review_done, record_verdict, wait_for_review
 
 # Any LiteLLM model string works: "openai/gpt-5.5", "openrouter/openai/gpt-5.5", "gemini/...".
 MODEL_NAME = os.environ.get("ADK_MODEL", "openai/gpt-5.5")
@@ -55,8 +57,8 @@ def with_context(text: str):
 
 def build(role: str, *, client_tools: bool = True, llm=None) -> Agent:
     spec = {
-        "chief": ("chief_of_staff", "Hands out the week's PRs and collects results.", roles.CHIEF, [list_week_prs]),
-        "tester": ("tester", "Clones one PR and checks that it works.", roles.TESTER, [get_pr]),
+        "chief": ("chief_of_staff", "Delegates the weekly PR review and shows the board.", roles.CHIEF, [wait_for_review, pr_board_ui]),
+        "tester": ("tester", "Clones one PR and checks that it works.", roles.TESTER, [list_week_prs, get_pr, record_verdict, mark_review_done]),
         "reporter": ("reporter", "Turns test results into a review board.", roles.REPORTER, []),
     }[role]
     name, description, text, tools = spec
