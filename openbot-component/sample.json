@@ -1,0 +1,9 @@
+{
+  "title": "PR review board",
+  "subtitle": "CopilotKit/CopilotKit · 3 PRs · Dec 10",
+  "prs": [
+    { "number": 8751, "title": "fix(showcase): select Omnara profiles per thread", "author": "contextablemark", "verdict": "PASS", "ci": "green", "checked": "lint passed", "url": "https://github.com/CopilotKit/CopilotKit/pull/8751" },
+    { "number": 8755, "title": "fix(runtime-go): allow credentials for an allowed origin", "author": "lhy-dcf", "verdict": "PASS", "ci": "green", "checked": "go test passed", "url": "https://github.com/CopilotKit/CopilotKit/pull/8755" },
+    { "number": 7885, "title": "fix(runtime): support MiniMax Flash with reasoning-safe chat", "author": "octo-patch", "verdict": "BLOCKED", "ci": "green", "checked": "typecheck and build passed", "note": "Full test suite timed out locally", "url": "https://github.com/CopilotKit/CopilotKit/pull/7885" }
+  ]
+}

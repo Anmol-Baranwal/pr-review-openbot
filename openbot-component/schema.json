@@ -1,0 +1,25 @@
+{
+  "type": "object",
+  "required": ["prs"],
+  "properties": {
+    "title": { "type": "string", "description": "Board title, for example \"PR review board, week of Dec 7\"" },
+    "subtitle": { "type": "string", "description": "One short line, for example \"CopilotKit/CopilotKit · 3 PRs\"" },
+    "prs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["number", "title", "verdict"],
+        "properties": {
+          "number": { "type": "integer" },
+          "title": { "type": "string" },
+          "author": { "type": "string" },
+          "verdict": { "type": "string", "enum": ["PASS", "FAIL", "BLOCKED"] },
+          "ci": { "type": "string", "description": "CI status on GitHub, for example green" },
+          "checked": { "type": "string", "description": "What was checked, a few words, for example go test passed" },
+          "note": { "type": "string", "description": "Optional, one short line for FAIL or BLOCKED" },
+          "url": { "type": "string" }
+        }
+      }
+    }
+  }
+}

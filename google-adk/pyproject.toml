@@ -22,5 +22,8 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 packages = ["pr_review"]
+[tool.setuptools.package-data]
+pr_review = ["board/*"]
+
 [tool.setuptools.package-dir]
 "pr_review" = "src/pr_review"
