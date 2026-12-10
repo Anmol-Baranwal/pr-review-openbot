@@ -16,7 +16,7 @@ secret $S-openai-key OPENAI_API_KEY
 # One instance: in-memory ADK sessions must see every run of a thread (tool hand-backs included).
 gcloud run deploy $S --source . --region $R --project $P --service-account $SA --no-invoker-iam-check \
   --set-secrets OPENBOT_AGENT_KEY=$S-agent-key:latest,OPENAI_API_KEY=$S-openai-key:latest \
-  --set-env-vars ADK_MODEL=${ADK_MODEL:-openai/gpt-5.5},DEBUG_RUNS=${DEBUG_RUNS:-false},PR_LIMIT=${PR_LIMIT:-5} \
+  --set-env-vars ADK_MODEL=${ADK_MODEL:-openai/gpt-5.5},DEBUG_RUNS=${DEBUG_RUNS:-false},PR_LIMIT=${PR_LIMIT:-5},PR_REPO=${PR_REPO:-CopilotKit/CopilotKit} \
   --min-instances 1 --max-instances 1 --no-cpu-throttling --timeout 3600 --memory 1Gi --quiet
 U=$(gcloud run services describe $S --region $R --project $P --format='value(status.url)')
 echo "URL=$U"; curl -s "$U/health"; echo
