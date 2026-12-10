@@ -1,0 +1,28 @@
+[project]
+name = "pr-review-antigravity"
+version = "0.1.0"
+description = "PR review team (Chief of Staff, Tester, Reporter) on the Google Antigravity SDK, served over AG-UI for OpenBot"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    # The pair OpenBot's own agent-antigravity locks (requirements.txt at v1.2.12).
+    "ag-ui-antigravity==0.2.1",
+    "google-antigravity==0.1.24",
+    "fastapi>=0.133",
+    "uvicorn[standard]>=0.34",
+    "httpx>=0.28",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "httpx>=0.28"]
+
+[build-system]
+requires = ["setuptools>=75", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["pr_review"]
+[tool.setuptools.package-dir]
+"pr_review" = "src/pr_review"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
