@@ -1,7 +1,7 @@
 [project]
 name = "pr-review-adk"
 version = "0.1.0"
-description = "PR review team (Chief of Staff, Tester, Reporter) on Google ADK, served over AG-UI for OpenBot"
+description = "PR review team (Product Manager, Engineer, Reporter) on Google ADK with Gemini, served over AG-UI for OpenBot"
 requires-python = ">=3.12,<3.14"
 dependencies = [
     "google-adk>=2.16.0,<3",

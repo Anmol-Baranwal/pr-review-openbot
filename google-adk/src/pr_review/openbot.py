@@ -76,7 +76,7 @@ def _kind(event) -> str:
 class OpenBotADKAgent(ADKAgent):
     """ADKAgent with OpenBot's input cleaned, and a repeated text message dropped.
 
-    With a LiteLLM model, a reply that says a line and then calls a tool comes out as two text
+    With a LiteLLM model (ADK_MODEL=openai/...), a reply that says a line and then calls a tool comes out as two text
     messages with the same words (the streamed one, then the final response's copy), so OpenBot
     shows every such line twice. The same text can also arrive again inside one message, as one
     last delta holding everything streamed so far; that delta is dropped. A text message that starts right after another one ended is held

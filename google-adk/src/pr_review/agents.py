@@ -4,41 +4,52 @@ import os
 from ag_ui_adk import AGUIToolset, CONTEXT_STATE_KEY
 from google.adk import Agent
 from google.adk.agents.readonly_context import ReadonlyContext
-from google.adk.models.lite_llm import LiteLlm
+from google.adk.models.google_llm import Gemini
+from google.genai import types
 
 from pr_review import roles
 from pr_review.board_ui import pr_board_ui
 from pr_review.github import get_pr, list_week_prs
 from pr_review.verdicts import mark_review_done, record_verdict, wait_for_review
 
-# Any LiteLLM model string works: "openai/gpt-5.5", "openrouter/openai/gpt-5.5", "gemini/...".
-MODEL_NAME = os.environ.get("ADK_MODEL", "openai/gpt-5.5")
+# A Gemini model id ("gemini-4-neon") runs on ADK's native Gemini support (google-genai): keyless on
+# Agent Platform with GOOGLE_GENAI_USE_ENTERPRISE=true, GOOGLE_CLOUD_PROJECT and GOOGLE_CLOUD_LOCATION,
+# or with GEMINI_API_KEY. A "provider/model" string ("openai/gpt-5.5") goes through LiteLLM instead.
+MODEL_NAME = os.environ.get("ADK_MODEL", "gemini-4-neon")
 
 
-class CompleteToolCallsLiteLlm(LiteLlm):
-    """Hold a tool call back until its arguments are complete (from OpenBot's agent-adk, MIT).
+def _litellm(name: str):
+    from google.adk.models.lite_llm import LiteLlm
 
-    ADK streams partial FunctionCalls before their args exist; ag-ui-adk treats the first one as the
-    call and drops the final, so OpenBot got `computer_run_command` with no command. Text deltas
-    still stream; only partial function-call parts are held.
-    """
+    class CompleteToolCallsLiteLlm(LiteLlm):
+        """Hold a tool call back until its arguments are complete (from OpenBot's agent-adk, MIT).
 
-    async def generate_content_async(self, llm_request, stream=False):
-        async for response in super().generate_content_async(llm_request, stream):
-            if response.partial and response.content and any(
-                part.function_call for part in response.content.parts or []
-            ):
-                remaining = [part for part in response.content.parts or [] if not part.function_call]
-                if not remaining:
-                    continue
-                response = response.model_copy(
-                    update={"content": response.content.model_copy(update={"parts": remaining})}
-                )
-            yield response
+        With LiteLLM, ADK streams partial FunctionCalls before their args exist; ag-ui-adk treats
+        the first one as the call and drops the final, so OpenBot got `computer_run_command` with
+        no command. Text deltas still stream; only partial function-call parts are held.
+        """
+
+        async def generate_content_async(self, llm_request, stream=False):
+            async for response in super().generate_content_async(llm_request, stream):
+                if response.partial and response.content and any(
+                    part.function_call for part in response.content.parts or []
+                ):
+                    remaining = [part for part in response.content.parts or [] if not part.function_call]
+                    if not remaining:
+                        continue
+                    response = response.model_copy(
+                        update={"content": response.content.model_copy(update={"parts": remaining})}
+                    )
+                yield response
+
+    return CompleteToolCallsLiteLlm(model=name)
 
 
 def model():
-    return CompleteToolCallsLiteLlm(model=MODEL_NAME)
+    if "/" in MODEL_NAME:
+        return _litellm(MODEL_NAME)
+    # Retry rate limits and brief outages: one review makes a few hundred model calls.
+    return Gemini(model=MODEL_NAME, retry_options=types.HttpRetryOptions(initial_delay=2, attempts=4))
 
 
 def with_context(text: str):
@@ -57,9 +68,11 @@ def with_context(text: str):
 
 def build(role: str, *, client_tools: bool = True, llm=None) -> Agent:
     spec = {
-        "chief": ("chief_of_staff", "Delegates the weekly PR review and shows the board.", roles.CHIEF, [wait_for_review, pr_board_ui]),
-        "tester": ("tester", "Clones one PR and checks that it works.", roles.TESTER, [list_week_prs, get_pr, record_verdict, mark_review_done]),
-        "reporter": ("reporter", "Turns test results into a review board.", roles.REPORTER, []),
+        "product-manager": ("product_manager", "Runs the weekly PR review: hands it to the Engineer, waits, shows the board.",
+                            roles.PRODUCT_MANAGER, [wait_for_review, pr_board_ui]),
+        "engineer": ("engineer", "Finds the week's PRs, clones and tests each one, records a verdict.",
+                     roles.ENGINEER, [list_week_prs, get_pr, record_verdict, mark_review_done]),
+        "reporter": ("reporter", "Saves the verdicts as a sheet artifact and a Notion page.", roles.REPORTER, []),
     }[role]
     name, description, text, tools = spec
     if client_tools:
@@ -69,4 +82,4 @@ def build(role: str, *, client_tools: bool = True, llm=None) -> Agent:
 
 
 # What `adk web src` loads.
-root_agent = build("chief", client_tools=False)
+root_agent = build("product-manager", client_tools=False)

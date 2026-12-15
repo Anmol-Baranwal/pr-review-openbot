@@ -1,9 +1,9 @@
-"""Where the Tester leaves verdicts and the Chief of Staff waits for the finished review.
+"""Where the Engineer leaves verdicts and the Product Manager waits for the finished review.
 
-OpenBot's handoff (`message_bot`) is one-way: the Tester's answer lands in the conversation later and
-nothing wakes the Chief. So the Tester records each verdict here, on this service, and marks the
-review done; the Chief's `wait_for_review` returns when it does. The Chief's run stays open the
-whole time, so it can show the board while the person is watching.
+OpenBot's handoff (`message_bot`) is one-way: the Engineer's answer lands in the conversation later
+and nothing wakes the Product Manager. So the Engineer records each verdict here, on this service,
+and marks the review done; the Product Manager's `wait_for_review` returns when it does. The Product
+Manager's run stays open the whole time, so it can show the board while the person is watching.
 
 One Cloud Run instance (--max-instances 1), so module state is shared by every Bot's run.
 """
@@ -42,9 +42,9 @@ def mark_review_done() -> dict:
 
 
 async def wait_for_review(max_minutes: int = 45) -> dict:
-    """Wait until the Tester finishes this review, then return every verdict it recorded.
+    """Wait until the Engineer finishes this review, then return every verdict it recorded.
 
-    Call it once, right after handing the review to the Tester. It can take many minutes.
+    Call it once, right after handing the review to the Engineer. It can take many minutes.
 
     Args:
         max_minutes: Most minutes to wait. Default 45.
