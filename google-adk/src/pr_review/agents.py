@@ -12,42 +12,13 @@ from pr_review.board_ui import pr_board_ui
 from pr_review.github import get_pr, list_week_prs
 from pr_review.verdicts import mark_review_done, record_verdict, wait_for_review
 
-# A Gemini model id ("gemini-4-neon") runs on ADK's native Gemini support (google-genai): keyless on
-# Agent Platform with GOOGLE_GENAI_USE_ENTERPRISE=true, GOOGLE_CLOUD_PROJECT and GOOGLE_CLOUD_LOCATION,
-# or with GEMINI_API_KEY. A "provider/model" string ("openai/gpt-5.5") goes through LiteLLM instead.
+# Gemini (default "gemini-4-neon") through ADK's native Gemini support (google-genai), called with a
+# Gemini API key from Google AI Studio. google-genai reads GEMINI_API_KEY (or GOOGLE_API_KEY, which wins
+# if both are set). Leave GOOGLE_GENAI_USE_ENTERPRISE and GOOGLE_GENAI_USE_VERTEXAI unset, or it goes to Vertex AI.
 MODEL_NAME = os.environ.get("ADK_MODEL", "gemini-4-neon")
 
 
-def _litellm(name: str):
-    from google.adk.models.lite_llm import LiteLlm
-
-    class CompleteToolCallsLiteLlm(LiteLlm):
-        """Hold a tool call back until its arguments are complete (from OpenBot's agent-adk, MIT).
-
-        With LiteLLM, ADK streams partial FunctionCalls before their args exist; ag-ui-adk treats
-        the first one as the call and drops the final, so OpenBot got `computer_run_command` with
-        no command. Text deltas still stream; only partial function-call parts are held.
-        """
-
-        async def generate_content_async(self, llm_request, stream=False):
-            async for response in super().generate_content_async(llm_request, stream):
-                if response.partial and response.content and any(
-                    part.function_call for part in response.content.parts or []
-                ):
-                    remaining = [part for part in response.content.parts or [] if not part.function_call]
-                    if not remaining:
-                        continue
-                    response = response.model_copy(
-                        update={"content": response.content.model_copy(update={"parts": remaining})}
-                    )
-                yield response
-
-    return CompleteToolCallsLiteLlm(model=name)
-
-
 def model():
-    if "/" in MODEL_NAME:
-        return _litellm(MODEL_NAME)
     # Retry rate limits and brief outages: one review makes a few hundred model calls.
     return Gemini(model=MODEL_NAME, retry_options=types.HttpRetryOptions(initial_delay=2, attempts=4))
 
@@ -72,7 +43,7 @@ def build(role: str, *, client_tools: bool = True, llm=None) -> Agent:
                             roles.PRODUCT_MANAGER, [wait_for_review, pr_board_ui]),
         "engineer": ("engineer", "Finds the week's PRs, clones and tests each one, records a verdict.",
                      roles.ENGINEER, [list_week_prs, get_pr, record_verdict, mark_review_done]),
-        "reporter": ("reporter", "Saves the verdicts as a sheet artifact and a Notion page.", roles.REPORTER, []),
+        "tester": ("tester", "Saves the verdicts as a sheet artifact and a Notion page.", roles.TESTER, []),
     }[role]
     name, description, text, tools = spec
     if client_tools:

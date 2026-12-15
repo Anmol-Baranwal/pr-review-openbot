@@ -2,7 +2,7 @@ import json
 import logging
 import os
 
-from ag_ui.core import DeveloperMessage, RunAgentInput, SystemMessage, UserMessage
+from ag_ui.core import AssistantMessage, DeveloperMessage, RunAgentInput, SystemMessage, ToolMessage, UserMessage
 from ag_ui_adk import ADKAgent
 
 OPENBOT_PREFIXES = ("openbot-opener:", "openbot:learned-skills")
@@ -57,6 +57,8 @@ def prepare_openbot_input(input: RunAgentInput) -> RunAgentInput:
             data["content"] = [{"type": "text", "text": head}, *data.get("content", [])]
         kept[users[-1]] = UserMessage.model_validate(data)
 
+    kept = fill_missing_tool_results(kept)
+
     # OpenBot's own messages become the one system message ag-ui-adk reads.
     if openbot:
         content = "\n\n".join(m.content for m in openbot)
@@ -76,11 +78,10 @@ def _kind(event) -> str:
 class OpenBotADKAgent(ADKAgent):
     """ADKAgent with OpenBot's input cleaned, and a repeated text message dropped.
 
-    With a LiteLLM model (ADK_MODEL=openai/...), a reply that says a line and then calls a tool comes out as two text
-    messages with the same words (the streamed one, then the final response's copy), so OpenBot
-    shows every such line twice. The same text can also arrive again inside one message, as one
-    last delta holding everything streamed so far; that delta is dropped. A text message that starts right after another one ended is held
-    until its end and dropped if its text is the same.
+    A safety net: if a reply streams a line and then the same words come again (as a second text
+    message right after the first one ended, or as one last delta holding everything streamed so
+    far), OpenBot would show the line twice. That repeat is dropped. A text message that starts
+    right after another one ended is held until its end and dropped if its text is the same.
     """
 
     async def run(self, input: RunAgentInput, **kwargs):
@@ -123,3 +124,33 @@ class OpenBotADKAgent(ADKAgent):
         if held:
             for e in held:
                 yield e
+
+
+MISSING_RESULT = json.dumps({"note": "No result came back for this tool call."})
+
+
+def fill_missing_tool_results(messages: list) -> list:
+    """Give every tool call a result, so Gemini sees matching calls and results.
+
+    When a Bot calls several OpenBot tools at once, a later run can arrive with a result for only
+    some of them. ADK then drops the calls that have no result, and Gemini 4 rejects the history
+    (400 "Request contains an invalid argument"). A short placeholder result keeps them paired.
+    """
+    answered = {m.tool_call_id for m in messages if isinstance(m, ToolMessage)}
+    out, i = [], 0
+    while i < len(messages):
+        m = messages[i]
+        out.append(m)
+        i += 1
+        if not isinstance(m, AssistantMessage) or not m.tool_calls:
+            continue
+        # Keep the results that follow this call, then add placeholders for the missing ones.
+        while i < len(messages) and isinstance(messages[i], ToolMessage):
+            out.append(messages[i])
+            i += 1
+        missing = [c.id for c in m.tool_calls if c.id not in answered]
+        if missing and DEBUG_RUNS:
+            print(f"[fill] added results for tool calls {missing}", flush=True)
+        out.extend(ToolMessage(id=f"missing-{cid}", role="tool", tool_call_id=cid, content=MISSING_RESULT)
+                   for cid in missing)
+    return out

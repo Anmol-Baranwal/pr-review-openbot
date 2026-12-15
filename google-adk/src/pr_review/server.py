@@ -10,9 +10,9 @@ from pr_review.agents import build
 from pr_review.openbot import OpenBotADKAgent
 from pr_review.security import openbot_is_caller
 
-ROLES = ("product-manager", "engineer", "reporter")
+ROLES = ("product-manager", "engineer", "tester")
 # Old paths, still served so Bots set up before the rename keep working.
-ALIASES = {"chief": "product-manager", "tester": "engineer"}
+ALIASES = {"chief": "product-manager", "reporter": "tester"}
 CONTEXT_TOKENS = int(os.environ.get("MODEL_CONTEXT_TOKENS", "400000"))
 
 
